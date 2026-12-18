@@ -1,0 +1,58 @@
+[project]
+name = "tileformer"
+version = "0.1.0"
+description = "Minimalny, ręcznie pisany stos inferencji LLM (Qwen3) z kernelami podmienianymi na cuTile"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "torch>=2.16",          # koła z CUDA 13; bez dolnej granicy uv cofa PyTorch, żeby wziąć nowszy tileiras
+    "safetensors",
+    "tokenizers",
+    "jinja2",
+    "huggingface_hub",
+    "fastapi",
+    "uvicorn",
+]
+
+[project.optional-dependencies]
+# Backend cuTile:  uv sync --extra cutile
+# Dodatek [tileiras] ściąga kompilator przez metapakiet cuda-toolkit, który PyTorch
+# przypina do konkretnej wersji, więc to PyTorch wyznacza wersję tileiras.
+# RTX 3060 Ti (Ampere, sm_86) wymaga tileiras 13.2+ i sterownika R580+.
+# CuPy nie jest potrzebne: ct.launch przyjmuje tensory PyTorch.
+cutile = ["cuda-tile[tileiras]"]
+
+[project.scripts]
+tileformer-download = "tileformer.download:main"
+tileformer-verify = "tileformer.verify:main"
+tileformer-chat = "tileformer.cli:main"
+tileformer-serve = "tileformer.server:main"
+
+[dependency-groups]
+# Instalowane domyślnie przez `uv sync`. transformers służy tylko jako referencja
+# w tileformer-verify i w testach, rdzeń go nie importuje.
+dev = [
+    "pytest",
+    "httpx",
+    "transformers>=5.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# PyTorch: na Linuksie koło z PyPI jest zbudowane z CUDA 13.2. Na Windows PyPI daje
+# wersję tylko na CPU ("Torch not compiled with CUDA enabled"), więc tam bierzemy
+# torch z indeksu PyTorch dla CUDA 13.2. explicit = true: z tego indeksu idzie tylko torch.
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu132", marker = "sys_platform == 'win32'" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cu132"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
